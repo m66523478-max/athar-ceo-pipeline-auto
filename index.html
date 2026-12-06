@@ -140,8 +140,9 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 <dialog id="settings">
   <form method="dialog" class="set">
     <h2>الإعدادات</h2>
-    <p class="muted">المفتاح يُحفظ في متصفحك فقط ويُرسل مباشرة إلى Anthropic ولا يمرّ بأي خادم آخر.</p>
-    <label>مفتاح Anthropic API<input id="sKey" type="password" autocomplete="off" placeholder="sk-ant-…"></label>
+    <p class="muted">المفتاح يُحفظ في متصفحك فقط ويُرسل مباشرة إلى Google أو Anthropic حسب اختيارك.</p>
+    <label>المزوّد<select id="sProv"><option value="gemini">Google Gemini (AI Studio)</option><option value="claude">Anthropic Claude</option></select></label>
+    <label>مفتاح API<input id="sKey" type="password" autocomplete="off" placeholder="AIza… أو sk-ant-…"></label>
     <label>النموذج<input id="sModel" dir="ltr"></label>
     <label>اسم القناة<input id="sName"></label>
     <label>المجال<input id="sNiche"></label>
@@ -825,7 +826,7 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
-let settings = Object.assign({ apiKey: "", model: "claude-sonnet-4-6", name: S.channel.name, niche: S.channel.niche, tone: S.channel.tone, language: S.channel.language }, store.get("settings", {}));
+let settings = Object.assign({ provider: "gemini", apiKey: "", model: "gemini-2.5-flash", name: S.channel.name, niche: S.channel.niche, tone: S.channel.tone, language: S.channel.language }, store.get("settings", {}));
 let chat = store.get("chat", []);
 let project = store.get("project", null);
 let abort = null;
@@ -873,16 +874,40 @@ function systemPrompt(a) {
   }
   return p;
 }
+const DEFAULT_MODEL = { gemini: "gemini-2.5-flash", claude: "claude-sonnet-4-6" };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function claude(system, messages, maxTokens, signal) {
-  if (!settings.apiKey) throw new Error("أضف مفتاح Anthropic API من الإعدادات أولًا.");
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST", signal,
-    headers: { "content-type": "application/json", "x-api-key": settings.apiKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-    body: JSON.stringify({ model: settings.model, max_tokens: maxTokens, system, messages })
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((data.error && data.error.message) || `خطأ ${res.status}`);
-  return data.content.map(b => b.text || "").join("");
+  if (!settings.apiKey) throw new Error("أضف مفتاح API من الإعدادات أولًا.");
+  if (settings.provider === "claude") {
+    const res = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST", signal,
+      headers: { "content-type": "application/json", "x-api-key": settings.apiKey, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+      body: JSON.stringify({ model: settings.model, max_tokens: maxTokens, system, messages })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((data.error && data.error.message) || `خطأ ${res.status}`);
+    return data.content.map(b => b.text || "").join("");
+  }
+  const body = { systemInstruction: { parts: [{ text: system }] },
+    contents: messages.map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] })),
+    generationConfig: { maxOutputTokens: Math.min(maxTokens, 8192) } };
+  for (let i = 0; i < 4; i++) {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`, {
+      method: "POST", signal, headers: { "content-type": "application/json", "x-goog-api-key": settings.apiKey }, body: JSON.stringify(body)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.ok) {
+      const c = data.candidates && data.candidates[0];
+      const t = c && c.content && c.content.parts ? c.content.parts.map(p => p.text || "").join("") : "";
+      if (!t) throw new Error(data.promptFeedback && data.promptFeedback.blockReason ? "حُجب الرد: " + data.promptFeedback.blockReason : "رد فارغ، أعد المحاولة.");
+      return t;
+    }
+    if ((res.status === 429 || res.status === 503) && i < 3) {
+      const st = $("#pStatus"); if (st) st.textContent = "وصلت لحد الطلبات المجاني، إعادة المحاولة بعد قليل…";
+      await sleep(20000 * (i + 1)); continue;
+    }
+    throw new Error((data.error && data.error.message) || `خطأ ${res.status}`);
+  }
 }
 
 /* ---------- التبويبات ---------- */
@@ -1036,13 +1061,14 @@ S.agents.filter(a => a.level === 2).forEach(h => {
 /* ---------- الإعدادات ---------- */
 const dlg = $("#settings");
 function openSettings() {
-  $("#sKey").value = settings.apiKey; $("#sModel").value = settings.model; $("#sName").value = settings.name;
+  $("#sProv").value = settings.provider; $("#sKey").value = settings.apiKey; $("#sModel").value = settings.model; $("#sName").value = settings.name;
   $("#sNiche").value = settings.niche; $("#sTone").value = settings.tone; $("#sLang").value = settings.language;
   dlg.showModal();
 }
 $("#openSettings").onclick = openSettings;
+$("#sProv").onchange = () => { $("#sModel").value = DEFAULT_MODEL[$("#sProv").value]; };
 $("#sSave").onclick = () => {
-  settings = { apiKey: $("#sKey").value.trim(), model: $("#sModel").value.trim() || "claude-sonnet-4-6", name: $("#sName").value.trim() || S.channel.name, niche: $("#sNiche").value.trim(), tone: $("#sTone").value.trim(), language: $("#sLang").value.trim() };
+  settings = { provider: $("#sProv").value, apiKey: $("#sKey").value.trim(), model: $("#sModel").value.trim() || DEFAULT_MODEL[$("#sProv").value], name: $("#sName").value.trim() || S.channel.name, niche: $("#sNiche").value.trim(), tone: $("#sTone").value.trim(), language: $("#sLang").value.trim() };
   store.set("settings", settings); $("#brandName").textContent = settings.name; renderChat();
 };
 $("#sClear").onclick = () => { chat = []; project = null; store.set("chat", []); store.set("project", null); location.reload(); };
