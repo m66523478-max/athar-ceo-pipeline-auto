@@ -1,0 +1,41 @@
+{
+ "long": {
+  "name": "فيديو طويل",
+  "steps": [
+   {"id":"research","agent":"researcher","task":"ابحث عن الموضوع: «{topic}» وأعدّ ملف البحث الكامل لفيديو طويل (8-12 دقيقة).","uses":[]},
+   {"id":"facts","agent":"fact_checker","task":"دقّق ملف البحث التالي وأعدّ النسخة النظيفة.","uses":["research"]},
+   {"id":"script","agent":"long_writer","task":"اكتب سيناريو فيديو طويل عن «{topic}» اعتمادًا على النسخة النظيفة.","uses":["facts"]},
+   {"id":"hook","agent":"hook_specialist","task":"حسّن الافتتاحية ونقاط التشويق في السيناريو وأعده كاملًا.","uses":["script"]},
+   {"id":"review","agent":"editor_reviewer","task":"راجع السيناريو لغويًا وأسلوبيًا وأعد النسخة النهائية.","uses":["hook"]},
+   {"id":"compliance","agent":"compliance","task":"افحص السيناريو من ناحية سياسات يوتيوب والحقوق.","uses":["review"]},
+   {"id":"storyboard","agent":"storyboard","task":"حوّل السيناريو النهائي إلى جدول مشاهد 16:9.","uses":["review"]},
+   {"id":"voice","agent":"voice_director","task":"جهّز النص للتعليق الصوتي مع توجيهات الأداء.","uses":["review"]},
+   {"id":"edit","agent":"editor","task":"ضع خطة المونتاج الكاملة.","uses":["storyboard","voice"]},
+   {"id":"titles","agent":"title_writer","task":"اكتب العناوين المقترحة للفيديو.","uses":["review"]},
+   {"id":"thumb","agent":"thumbnail","task":"صمّم مفاهيم الصورة المصغرة بما يتسق مع أفضل عنوان.","uses":["review","titles"]},
+   {"id":"seo","agent":"seo","task":"جهّز الوصف والفصول والوسوم والتعليق المثبت.","uses":["review","titles"]},
+   {"id":"schedule","agent":"scheduler","task":"ضع جدول النشر وخطة أول 24 ساعة وأفكار الشورتس المقتطفة.","uses":["titles","seo"]},
+   {"id":"gate","agent":"head_quality","task":"أصدر قرار الجاهزية النهائي بناءً على تقرير الامتثال والمراجعة.","uses":["compliance","review","titles"]},
+   {"id":"report","agent":"manager","task":"اكتب للمالك تقريرًا تنفيذيًا قصيرًا: ما تم إنجازه، القرار النهائي، أبرز المخاطر، وما تحتاج موافقته. خاطبه مباشرة.","uses":["*"]}
+  ]
+ },
+ "short": {
+  "name": "شورتس",
+  "steps": [
+   {"id":"research","agent":"researcher","task":"أعدّ ملخص بحث مكثفًا (حقائق قوية فقط) عن «{topic}» لفيديو شورتس.","uses":[]},
+   {"id":"facts","agent":"fact_checker","task":"دقّق الملخص وأعدّ النسخة النظيفة.","uses":["research"]},
+   {"id":"script","agent":"short_writer","task":"اكتب نص شورتس عن «{topic}» اعتمادًا على النسخة النظيفة.","uses":["facts"]},
+   {"id":"hook","agent":"hook_specialist","task":"حسّن الجملة الافتتاحية والنهاية وأعد النص كاملًا.","uses":["script"]},
+   {"id":"compliance","agent":"compliance","task":"افحص النص من ناحية السياسات والحقوق.","uses":["hook"]},
+   {"id":"storyboard","agent":"storyboard","task":"حوّل النص إلى لقطات عمودية 9:16 سريعة.","uses":["hook"]},
+   {"id":"voice","agent":"voice_director","task":"جهّز النص للتعليق الصوتي بإيقاع سريع.","uses":["hook"]},
+   {"id":"edit","agent":"editor","task":"ضع خطة المونتاج للشورتس مع الترجمة المكتوبة المتحركة.","uses":["storyboard","voice"]},
+   {"id":"titles","agent":"title_writer","task":"اكتب عناوين شورتس قصيرة جدًا.","uses":["hook"]},
+   {"id":"thumb","agent":"thumbnail","task":"اقترح الإطار الأول وغلاف الشورتس.","uses":["hook","titles"]},
+   {"id":"seo","agent":"seo","task":"جهّز وصفًا قصيرًا وهاشتاغات.","uses":["hook","titles"]},
+   {"id":"schedule","agent":"scheduler","task":"اقترح موعد النشر وربط الشورتس بالفيديو الطويل.","uses":["titles"]},
+   {"id":"gate","agent":"head_quality","task":"أصدر قرار الجاهزية النهائي.","uses":["compliance","hook"]},
+   {"id":"report","agent":"manager","task":"اكتب للمالك تقريرًا تنفيذيًا قصيرًا: ما تم، القرار النهائي، المخاطر، وما تحتاج موافقته. خاطبه مباشرة.","uses":["*"]}
+  ]
+ }
+}
