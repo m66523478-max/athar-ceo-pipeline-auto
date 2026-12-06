@@ -1,0 +1,56 @@
+name: إنتاج فيديو تلقائي
+on:
+  workflow_dispatch:
+    inputs:
+      type:
+        description: "نوع الفيديو"
+        type: choice
+        options: [short, long]
+        default: short
+      topic:
+        description: "الموضوع (أو اكتب auto ليختار الفريق فكرة جديدة)"
+        required: true
+        default: auto
+  # لتفعيل الإنتاج اليومي التلقائي احذف علامة # من السطرين التاليين:
+  # schedule:
+  #   - cron: "0 7 * * *"
+permissions:
+  contents: write
+jobs:
+  produce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: تثبيت الأدوات
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-ui-core
+          pip install edge-tts gTTS Pillow arabic-reshaper python-bidi
+      - name: إنتاج الفيديو
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          VTYPE: ${{ inputs.type || 'short' }}
+          TOPIC: ${{ inputs.topic || 'auto' }}
+        run: python auto.py --type "$VTYPE" --topic "$TOPIC"
+      - name: حفظ قائمة المواضيع
+        if: success()
+        run: |
+          git config user.name "studio-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add topics_done.txt || true
+          git diff --cached --quiet || (git commit -m "topic done" && git push)
+      - name: رفع حزمة الفيديو
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-package
+          path: output/
+          retention-days: 14
